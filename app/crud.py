@@ -123,7 +123,7 @@ def delete_coin(session: Session, coin_id: int) -> bool:
     return True
 
 
-# ─────────── UserCoin ───────────
+# ─────────── UserCoin ──────────
 def add_coin_to_user(session: Session, user_id: int, coin_id: int) -> UserCoin | None:
     exists = session.scalar(
         select(UserCoin).where(UserCoin.user_id == user_id, UserCoin.coin_id == coin_id)
