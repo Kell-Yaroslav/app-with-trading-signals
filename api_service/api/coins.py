@@ -6,6 +6,7 @@ from app.database import SessionLocal
 from app import crud
 from app.models import User, Coin
 from api_service.dependencies import get_session, get_current_user, require_admin
+from api_service.events import publish_event
 from api_service.schemas.coin import CoinRead, CoinCreate
 
 
@@ -47,12 +48,19 @@ def create_coin(
     existing = crud.get_coin_by_symbol(session, coin_data.symbol)
     if existing:
         raise HTTPException(status_code=400, detail="Монета уже существует")
-    return crud.create_coin(
+    coin = crud.create_coin(
         session=session,
         symbol=coin_data.symbol,
         name=coin_data.name,
         exchange=coin_data.exchange,
     )
+    # user_id=None -> уведомление получат все подключённые пользователи
+    publish_event("coin.created", None, current_user.username, {
+        "symbol": coin.symbol,
+        "coin_name": coin.name,
+        "exchange": coin.exchange,
+    })
+    return coin
 
 
 @router.delete("/{coin_id}", status_code=status.HTTP_204_NO_CONTENT)

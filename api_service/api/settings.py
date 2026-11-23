@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.models import User
 from api_service.dependencies import get_session, get_current_user
+from api_service.events import publish_event
 from api_service.schemas.setting import SettingRead, SettingCreate, SettingUpdate
 
 
@@ -43,11 +44,12 @@ def update_my_settings(
     session: Session = Depends(get_session),
 ):
     """Обновить свои настройки."""
-    updated = crud.update_setting(
-        session, current_user.id, **data.model_dump(exclude_unset=True)
-    )
+    changes = data.model_dump(exclude_unset=True)
+    updated = crud.update_setting(session, current_user.id, **changes)
     if not updated:
         raise HTTPException(status_code=404, detail="Настройки не найдены")
+    publish_event("settings.updated", current_user.id, current_user.username,
+                  {"changes": changes})
     return updated
 
 

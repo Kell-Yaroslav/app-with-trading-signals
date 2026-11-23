@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.models import User
 from api_service.dependencies import get_session, get_current_user
+from api_service.events import publish_event
 from api_service.schemas.user_coin import UserCoinRead, UserCoinCreate
 
 
@@ -32,6 +33,10 @@ def subscribe_to_coin(
         raise HTTPException(
             status_code=400, detail="Подписка уже есть или монета не найдена"
         )
+    publish_event("coin.subscribed", current_user.id, current_user.username, {
+        "symbol": uc.coin.symbol,
+        "coin_name": uc.coin.name,
+    })
     return uc
 
 

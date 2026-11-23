@@ -246,6 +246,8 @@ uvicorn api_service.main:app --reload
 Отправь в **Postman** запрос:
 ```http
 GET http://localhost/api/recommendations/ivan
+```
+
 ---
 ## Права доступа
 
@@ -353,3 +355,31 @@ git push
 ## Репозиторий
 
 https://github.com/Kell-Yaroslav/app-with-trading-signals
+
+---
+
+## Уведомления в реальном времени (ЛР4)
+
+Три отдельных процесса + брокер:
+
+```
+API Service (:8000) --publish--> RabbitMQ --consume--> Notification Service (:8001) --WebSocket--> Клиент
+```
+
+**События**, которые публикует API: `user.registered`, `position.opened`, `position.closed`,
+`coin.subscribed`, `coin.created`, `settings.updated`. Обмен `crypto.events` (topic) → очередь `notifications`.
+Уведомление получает владелец события; админ — все; `coin.created` — все подключённые.
+Авторизация WebSocket — тем же JWT: `ws://localhost:8001/ws?token=<JWT>`.
+
+### Запуск (RabbitMQ как служба + 5 терминалов)
+
+```bash
+# 0. RabbitMQ должен быть запущен (служба Windows, порт 5672)
+uvicorn api_service.main:app --port 8000              # 1. API Service
+uvicorn notification_service.main:app --port 8001     # 2. Notification Service
+python -m client.notify_client ivan 1234              # 3. клиент ivan
+python -m client.notify_client admin 1234             # 4. клиент admin
+python -m scripts.demo_events                         # 5. сценарий (или запросы из Postman)
+```
+
+В консолях виден путь события: `[API] опубликовано` → `[NOTIFY] из очереди` → `[NOTIFY] WebSocket` → `[CLIENT] 🔔`.
