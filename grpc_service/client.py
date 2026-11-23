@@ -21,7 +21,7 @@ def get_recommendation(username: str, profit_history: list):
             "message": response.message
         }
 
-
+"экземпляр класса StreamRequest"
 def stream_recommendations(username: str, timeframes: list):
     with grpc.insecure_channel('localhost:50051') as channel:
         stub = recommendation_pb2_grpc.RecommendationServiceStub(channel)
