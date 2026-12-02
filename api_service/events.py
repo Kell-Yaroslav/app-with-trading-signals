@@ -23,11 +23,10 @@ QUEUE = "notifications"
 
 def publish_event(event_type: str, user_id: int | None, username: str | None,
                   payload: dict[str, Any] | None = None) -> None:
-    """Публикует событие. Ошибка брокера НЕ ломает основной запрос API."""
     event = {
         "event_id": str(uuid.uuid4()),
         "type": event_type,
-        "user_id": user_id,          # кому адресовано; None = всем
+        "user_id": user_id,
         "username": username,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "payload": payload or {},
@@ -52,7 +51,7 @@ def publish_event(event_type: str, user_id: int | None, username: str | None,
         )
         print(f"[API] -> RabbitMQ: опубликовано '{event_type}' "
               f"(user={username}, event_id={event['event_id'][:8]})", flush=True)
-    except Exception as e:  # брокер недоступен — API продолжает работать
+    except Exception as e:
         print(f"[API] !! не удалось опубликовать '{event_type}': {e}", flush=True)
     finally:
         if connection is not None and connection.is_open:

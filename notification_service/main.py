@@ -19,7 +19,7 @@ manager = ConnectionManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(run_consumer(manager))   # фоновый consumer
+    task = asyncio.create_task(run_consumer(manager))
     yield
     task.cancel()
 
@@ -36,7 +36,6 @@ def health():
 async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)):
     await websocket.accept()
 
-    # Тот же JWT, что выдаёт API Service
     try:
         payload = jwt.decode(token, config.JWT_SECRET_KEY,
                              algorithms=[config.JWT_ALGORITHM])
@@ -58,7 +57,7 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(...)):
 
     try:
         while True:
-            await websocket.receive_text()    # держим соединение открытым
+            await websocket.receive_text()
     except WebSocketDisconnect:
         pass
     finally:

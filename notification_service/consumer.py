@@ -14,7 +14,7 @@ def log(msg: str) -> None:
 
 
 async def run_consumer(manager: ConnectionManager) -> None:
-    """Подключается к брокеру (с повторами) и обрабатывает сообщения."""
+
     while True:
         try:
             connection = await aio_pika.connect_robust(config.RABBITMQ_URL)
@@ -40,7 +40,7 @@ async def run_consumer(manager: ConnectionManager) -> None:
 
 async def handle_message(message: aio_pika.IncomingMessage,
                          manager: ConnectionManager) -> None:
-    async with message.process(requeue=False):   # ack при успехе
+    async with message.process(requeue=False):
         try:
             event = json.loads(message.body.decode("utf-8"))
         except ValueError:

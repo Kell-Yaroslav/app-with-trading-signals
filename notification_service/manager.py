@@ -34,6 +34,6 @@ class ConnectionManager:
                 try:
                     await c.ws.send_json(notification)
                     delivered.append(c.username)
-                except Exception:       # сокет умер — убираем из реестра
+                except Exception:
                     self.remove(c)
         return delivered

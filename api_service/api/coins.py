@@ -54,7 +54,6 @@ def create_coin(
         name=coin_data.name,
         exchange=coin_data.exchange,
     )
-    # user_id=None -> уведомление получат все подключённые пользователи
     publish_event("coin.created", None, current_user.username, {
         "symbol": coin.symbol,
         "coin_name": coin.name,
