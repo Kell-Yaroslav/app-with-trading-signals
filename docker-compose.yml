@@ -1,56 +1,92 @@
 version: '3.8'
 
 services:
-  # 1. Первый экземпляр FastAPI (Образ 1: кастомный, собирается из Dockerfile)
+  # 1 & 2. Два экземпляра API Service (Балансировка нагрузки)
   api_1:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.api
     container_name: trading_api_1
-    # Важно: не пробрасываем порты на хост (нет ports:), так как доступ будет только через Nginx
-    networks:
-      - frontend_net  # Чтобы видеть Nginx
-      - backend_net   # Чтобы видеть Базу Данных и RabbitMQ
     environment:
       - APP_INSTANCE=1
       - DATABASE_URL=postgresql://user:password@db:5432/trading_db
-
-  # 2. Второй экземпляр FastAPI (Тот же Образ 1, но другой контейнер)
-  api_2:
-    build: .
-    container_name: trading_api_2
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
     networks:
       - frontend_net
       - backend_net
+    depends_on:
+      - db
+      - rabbitmq
+
+  api_2:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: trading_api_2
     environment:
       - APP_INSTANCE=2
       - DATABASE_URL=postgresql://user:password@db:5432/trading_db
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+    networks:
+      - frontend_net
+      - backend_net
+    depends_on:
+      - db
+      - rabbitmq
 
-  # 3. Nginx для балансировки нагрузки между API (Образ 2)
+  # 3. gRPC Service (Требование методички)
+  grpc_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.grpc
+    container_name: trading_grpc
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/trading_db
+    networks:
+      - backend_net # gRPC общается только с БД и внутренними сервисами
+    depends_on:
+      - db
+
+  # 4. Notification Service + WebSocket (Требование методички)
+  notification_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.notify
+    container_name: trading_notify
+    environment:
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+    networks:
+      - frontend_net # Нужен для отдачи WebSocket клиенту
+      - backend_net  # Нужен для чтения из RabbitMQ
+    depends_on:
+      - rabbitmq
+
+  # 5. Nginx API Balancer (Требование "Тома": 2 nginx, балансировка)
   nginx_api:
     image: nginx:alpine
     container_name: nginx_api_balancer
     ports:
-      - "8080:80" # Пробрасываем порт 8080 хоста на порт 80 контейнера
+      - "8080:80"
     volumes:
       - ./nginx_api.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - frontend_net # Нет доступа к backend_net (безопасность!)
     depends_on:
       - api_1
       - api_2
-    networks:
-      - frontend_net # Nginx НЕ имеет доступа к backend_net (безопасность!)
 
-  # 4. Nginx для раздачи статики/фронтенда (Образ 2, но другой контейнер, чтобы было "2 nginx")
+  # 6. Nginx Static/Frontend (Требование "Тома": второй nginx)
   nginx_static:
     image: nginx:alpine
     container_name: nginx_static_frontend
     ports:
       - "8081:80"
     volumes:
-      - ./frontend_dist:/usr/share/nginx/html:ro
-      - ./nginx_static.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro # Используем существующий файл, но исправим его содержимое
     networks:
       - frontend_net
 
-  # 5. База данных PostgreSQL (Образ 3)
+  # 7. PostgreSQL (Требование методички: постоянное хранение)
   db:
     image: postgres:15-alpine
     container_name: trading_db
@@ -59,30 +95,23 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: trading_db
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - pg_data:/var/lib/postgresql/data # Постоянное хранение!
     networks:
-      - backend_net # Только внутренняя сеть
+      - backend_net
 
-  # 6. Брокер сообщений RabbitMQ (Образ 4, из вашего ТЗ)
+  # 8. RabbitMQ (Требование методички)
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: trading_rabbitmq
     networks:
       - backend_net
 
-  # 7. Redis для кэширования или сессий (Образ 5 - требование "5 различных образов" выполнено!)
-  redis:
-    image: redis:7-alpine
-    container_name: trading_redis
-    networks:
-      - backend_net
-
 volumes:
-  pg_data:
+  pg_data: # Именованный том для сохранения данных БД между перезапусками
 
 networks:
   frontend_net:
     driver: bridge
   backend_net:
     driver: bridge
-    internal: true
+    internal: true # Изолирует БД и RabbitMQ от внешнего мира
