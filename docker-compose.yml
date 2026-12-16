@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  # 1. База данных PostgreSQL
+  postgres:
+    image: postgres:17
+    container_name: crypto_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+      POSTGRES_DB: crypto_monitor
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # Постоянное хранение
+    networks:
+      - app_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. Брокер сообщений RabbitMQ
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: crypto_rabbitmq
+    ports:
+      - "5672:5672"       # Порт для AMQP
+      - "15672:15672"     # Порт для веб-интерфейса управления
+    networks:
+      - app_network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 3. gRPC Микросервис
+  grpc_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.grpc
+    container_name: crypto_grpc
+    ports:
+      - "50051:50051"
+    networks:
+      - app_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # 4. Основной API Service (FastAPI)
+  api_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: crypto_api
+    ports:
+      - "8000:8000"
+    environment:
+      # Обратите внимание: хосты указаны как имена сервисов в docker-compose!
+      - DATABASE_URL=postgresql+psycopg2://postgres:1234@postgres:5432/crypto_monitor
+      - JWT_SECRET_KEY=super_secret_key_for_docker_lab_5_change_in_prod
+      - JWT_ALGORITHM=HS256
+      - JWT_EXPIRE_MINUTES=30
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+      - GRPC_SERVER_HOST=grpc_service
+      - GRPC_SERVER_PORT=50051
+    networks:
+      - app_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      grpc_service:
+        condition: service_started
+
+  # 5. Notification Service (WebSocket + Consumer)
+  notification_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.notify
+    container_name: crypto_notify
+    ports:
+      - "8001:8001"
+    environment:
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+      - WS_HOST=0.0.0.0
+      - WS_PORT=8001
+    networks:
+      - app_network
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  postgres_data: # Именованный том для сохранения данных БД между перезапусками
