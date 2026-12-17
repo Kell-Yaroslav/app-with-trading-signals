@@ -13,7 +13,9 @@ venv/
 
 # Secrets
 .env
-
+.env.docker
+.env.local
+.env.production
 # Logs
 *.log
 

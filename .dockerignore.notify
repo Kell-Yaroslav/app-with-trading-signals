@@ -1,0 +1,34 @@
+# API сервис
+Dockerfile.api
+requirements-api.txt
+api_service/
+
+# gRPC сервис
+Dockerfile.grpc
+requirements-grpc.txt
+grpc_service/
+*.proto
+
+# Nginx конфиги
+nginx_api.conf
+nginx.conf
+
+# Docker compose
+docker-compose.yml
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+
+# Python
+__pycache__
+*.pyc
+.pytest_cache
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,33 @@
+# API сервис
+Dockerfile.api
+requirements-api.txt
+api_service/
+
+# Notification сервис
+Dockerfile.notify
+requirements-notify.txt
+notification_service/
+
+# Nginx конфиги
+nginx_api.conf
+nginx.conf
+
+# Docker compose
+docker-compose.yml
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+
+# Python
+__pycache__
+*.pyc
+.pytest_cache
+
+# OS
+.DS_Store
+Thumbs.db

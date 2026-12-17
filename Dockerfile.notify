@@ -1,12 +1,14 @@
-gitFROM python:3.11-slim
+FROM python:3.11-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-notify.txt .
 
-COPY . .
+RUN pip install --no-cache-dir -r requirements-notify.txt
+
+COPY app/ ./app/
+COPY notification_service/ ./notification_service/
 
 EXPOSE 8001
-# Запускаем Notification Service с WebSocket
-CMD ["uvicorn", "notification_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+
+CMD ["python", "-m", "notification_service.main"]

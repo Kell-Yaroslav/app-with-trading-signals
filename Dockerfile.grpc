@@ -2,11 +2,19 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-grpc.txt .
 
-COPY . .
+RUN pip install --no-cache-dir -r requirements-grpc.txt
+
+
+COPY app/ ./app/
+COPY grpc_service/ ./grpc_service/
+
+
+# COPY *.proto ./
+
 
 EXPOSE 50051
-# Запускаем gRPC сервер
+
+
 CMD ["python", "-m", "grpc_service.server"]

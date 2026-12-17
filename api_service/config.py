@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 # load_dotenv() безопасно оставит: в Docker он просто не найдет .env файл
 # и будет использовать переменные из docker-compose.yml или значения по умолчанию.
-load_dotenv()
+load_dotenv(override=False)
 
 
 class Settings:

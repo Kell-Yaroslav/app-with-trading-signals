@@ -1,32 +1,31 @@
-version: '3.8'
-
 services:
-  # 1 & 2. Два экземпляра API Service (Балансировка нагрузки)
   api_1:
     build:
       context: .
       dockerfile: Dockerfile.api
     container_name: trading_api_1
+    env_file:
+      - .env.docker
     environment:
       - APP_INSTANCE=1
-      - DATABASE_URL=postgresql://user:password@db:5432/trading_db
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
     networks:
       - frontend_net
       - backend_net
     depends_on:
       - db
       - rabbitmq
+    command: >
+      sh -c "sleep 10 && alembic upgrade head && python -m scripts.seed && uvicorn api_service.main:app --host 0.0.0.0 --port 8000"
 
   api_2:
     build:
       context: .
       dockerfile: Dockerfile.api
     container_name: trading_api_2
+    env_file:
+      - .env.docker
     environment:
       - APP_INSTANCE=2
-      - DATABASE_URL=postgresql://user:password@db:5432/trading_db
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
     networks:
       - frontend_net
       - backend_net
@@ -34,34 +33,31 @@ services:
       - db
       - rabbitmq
 
-  # 3. gRPC Service (Требование методички)
   grpc_service:
     build:
       context: .
       dockerfile: Dockerfile.grpc
     container_name: trading_grpc
-    environment:
-      - DATABASE_URL=postgresql://user:password@db:5432/trading_db
+    env_file:
+      - .env.docker
     networks:
-      - backend_net # gRPC общается только с БД и внутренними сервисами
+      - backend_net
     depends_on:
       - db
 
-  # 4. Notification Service + WebSocket (Требование методички)
   notification_service:
     build:
       context: .
       dockerfile: Dockerfile.notify
     container_name: trading_notify
-    environment:
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+    env_file:
+      - .env.docker
     networks:
-      - frontend_net # Нужен для отдачи WebSocket клиенту
-      - backend_net  # Нужен для чтения из RabbitMQ
+      - frontend_net
+      - backend_net
     depends_on:
       - rabbitmq
 
-  # 5. Nginx API Balancer (Требование "Тома": 2 nginx, балансировка)
   nginx_api:
     image: nginx:alpine
     container_name: nginx_api_balancer
@@ -70,36 +66,31 @@ services:
     volumes:
       - ./nginx_api.conf:/etc/nginx/nginx.conf:ro
     networks:
-      - frontend_net # Нет доступа к backend_net (безопасность!)
+      - frontend_net
     depends_on:
       - api_1
       - api_2
 
-  # 6. Nginx Static/Frontend (Требование "Тома": второй nginx)
   nginx_static:
     image: nginx:alpine
     container_name: nginx_static_frontend
     ports:
       - "8081:80"
     volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro # Используем существующий файл, но исправим его содержимое
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
       - frontend_net
 
-  # 7. PostgreSQL (Требование методички: постоянное хранение)
   db:
     image: postgres:15-alpine
     container_name: trading_db
-    environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: trading_db
+    env_file:
+      - .env.docker
     volumes:
-      - pg_data:/var/lib/postgresql/data # Постоянное хранение!
+      - pg_data:/var/lib/postgresql/data
     networks:
       - backend_net
 
-  # 8. RabbitMQ (Требование методички)
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: trading_rabbitmq
@@ -107,11 +98,11 @@ services:
       - backend_net
 
 volumes:
-  pg_data: # Именованный том для сохранения данных БД между перезапусками
+  pg_data:
 
 networks:
   frontend_net:
     driver: bridge
   backend_net:
     driver: bridge
-    internal: true # Изолирует БД и RabbitMQ от внешнего мира
+    internal: true

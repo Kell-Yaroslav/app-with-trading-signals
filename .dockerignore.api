@@ -1,0 +1,44 @@
+# gRPC сервис
+Dockerfile.grpc
+requirements-grpc.txt
+grpc_service/
+*.proto
+
+# Notification сервис
+Dockerfile.notify
+requirements-notify.txt
+notification_service/
+
+# Nginx конфиги
+nginx_api.conf
+nginx.conf
+
+# Docker compose
+docker-compose.yml
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+*.swp
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+*.egg-info
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment
+.env.local
+.env.production
